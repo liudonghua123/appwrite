@@ -16,6 +16,17 @@ class ScheduleFunctions extends ScheduleBase
     public const ENQUEUE_TIMER = 60; // seconds
 
     private ?float $lastEnqueueUpdate = null;
+    private string $scheduleTimezone = 'UTC';
+
+    public function __construct()
+    {
+        parent::__construct();
+        // 读取环境变量 APPWRITE_FUNCTIONS_SCHEDULE_TIMEZONE，未设置则为 UTC
+        $tz = System::getEnv('APPWRITE_FUNCTIONS_SCHEDULE_TIMEZONE', '');
+        if (!empty($tz)) {
+            $this->scheduleTimezone = $tz;
+        }
+    }
 
     public static function getName(): string
     {
@@ -54,7 +65,13 @@ class ScheduleFunctions extends ScheduleBase
                 continue;
             }
 
-            $nextDate = $cron->getNextRunDate();
+            // 使用指定时区获取下次运行时间
+            try {
+                $tz = new \DateTimeZone($this->scheduleTimezone);
+            } catch (\Exception $e) {
+                $tz = new \DateTimeZone('UTC');
+            }
+            $nextDate = $cron->getNextRunDate(null, 0, false, $tz);
             $next = DateTime::format($nextDate);
 
             $currentTick = $next < $timeFrame;
